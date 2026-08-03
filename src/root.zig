@@ -376,14 +376,14 @@ const TerminalFeature = struct {
         }
 
         /// Retrieve the state of the Caps Lock LED.
-        pub fn state(self: @This()) TerminalCallbackKbdLedsState {
+        pub fn state(self: @This()) TerminalFeature.TerminalCallbackKbdLedsState {
             return @enumFromInt(self.a1);
         }
     };
 
-    pub const TerminalWrite = *const fn (*Terminal, [*]const u8, u64) callconv(.c) void;
+    pub const TerminalWrite = *const fn (*TerminalFeature.Terminal, [*]const u8, u64) callconv(.c) void;
 
-    pub const TerminalCallback = *const fn (*Terminal, TerminalCallbackType, u64, u64, u64) callconv(.c) void;
+    pub const TerminalCallback = *const fn (*TerminalFeature.Terminal, TerminalFeature.TerminalCallbackType, u64, u64, u64) callconv(.c) void;
 
     pub const Terminal = extern struct {
         columns: u64,
@@ -394,13 +394,13 @@ const TerminalFeature = struct {
     pub const TerminalResponse = extern struct {
         revision: u64,
         terminal_count: u64,
-        terminals: LiminePtr(?[*]*Terminal),
-        write_fn: LiminePtr(TerminalWrite),
+        terminals: LiminePtr(?[*]*TerminalFeature.Terminal),
+        write_fn: LiminePtr(TerminalFeature.TerminalWrite),
 
         /// Helper function to retrieve a slice of the terminals array.
         /// This function will return null if the terminal count is 0 or if
         /// the terminals pointer is null.
-        pub fn getTerminals(self: @This()) []*Terminal {
+        pub fn getTerminals(self: @This()) []*TerminalFeature.Terminal {
             if (self.terminal_count == 0 or self.terminals == null) {
                 return &.{};
             }
@@ -408,8 +408,8 @@ const TerminalFeature = struct {
         }
 
         /// Helper function to write to a terminal.
-        pub fn write(self: @This(), terminal: *Terminal, data: []const u8) void {
-            const write_fn: TerminalWrite = if (config.no_pointers)
+        pub fn write(self: @This(), terminal: *TerminalFeature.Terminal, data: []const u8) void {
+            const write_fn: TerminalFeature.TerminalWrite = if (config.no_pointers)
                 @ptrFromInt(self.write_fn)
             else
                 self.write_fn;
@@ -421,15 +421,26 @@ const TerminalFeature = struct {
     pub const TerminalRequest = extern struct {
         id: [4]u64 = id(0xc8ac59310c2b0844, 0xa68d0c7265d38878),
         revision: u64 = 0,
-        response: LiminePtr(?*TerminalResponse) = init_pointer,
-        callback: LiminePtr(?TerminalCallback),
+        response: LiminePtr(?*TerminalFeature.TerminalResponse) = init_pointer,
+        callback: LiminePtr(?TerminalFeature.TerminalCallback),
     };
 };
 
-pub usingnamespace if (config.allow_deprecated)
+const TerminalImpl = if (config.allow_deprecated)
     TerminalFeature
 else
     TerminalDeprecated;
+
+pub const TerminalCallbackType = TerminalImpl.TerminalCallbackType;
+pub const TerminalCallbackEscapeParams = TerminalImpl.TerminalCallbackEscapeParams;
+pub const TerminalCallbackPosReportParams = TerminalImpl.TerminalCallbackPosReportParams;
+pub const TerminalCallbackKbdLedsState = TerminalImpl.TerminalCallbackKbdLedsState;
+pub const TerminalCallbackKbdLedsParams = TerminalImpl.TerminalCallbackKbdLedsParams;
+pub const TerminalWrite = TerminalImpl.TerminalWrite;
+pub const TerminalCallback = TerminalImpl.TerminalCallback;
+pub const Terminal = TerminalImpl.Terminal;
+pub const TerminalResponse = TerminalImpl.TerminalResponse;
+pub const TerminalRequest = TerminalImpl.TerminalRequest;
 
 // Paging mode
 
